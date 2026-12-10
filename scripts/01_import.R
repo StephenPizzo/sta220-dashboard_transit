@@ -87,35 +87,55 @@ destinations <- tibble(
 )
 destinations <- st_as_sf(destinations, coords = c("lon", "lat"), crs = 4326)
 
-# Calculate driving minutes using OpenStreetMap and add them as columns with mutate()
-drive_matrix <- osrmTable(src = town_centers, dst = destinations, measure = "duration")
+# Calculate exact driving minutes and miles for each town using osrmRoute()
+trenton_pt <- destinations[1, ]
+philly_pt  <- destinations[2, ]
+
+drive_to_trenton_min   <- numeric(nrow(town_centers))
+drive_to_trenton_miles <- numeric(nrow(town_centers))
+drive_to_philly_min    <- numeric(nrow(town_centers))
+drive_to_philly_miles  <- numeric(nrow(town_centers))
+
+for (i in seq_len(nrow(town_centers))) {
+  r_trenton <- osrmRoute(src = town_centers[i, ], dst = trenton_pt, overview = FALSE)
+  r_philly  <- osrmRoute(src = town_centers[i, ], dst = philly_pt,  overview = FALSE)
+  
+  drive_to_trenton_min[i]   <- round(r_trenton["duration"], 1)
+  drive_to_trenton_miles[i] <- round(r_trenton["distance"] * 0.621371, 1) # km to miles
+  drive_to_philly_min[i]    <- round(r_philly["duration"], 1)
+  drive_to_philly_miles[i]  <- round(r_philly["distance"] * 0.621371, 1)  # km to miles
+}
 
 clean_mercer_driving_times <- mutate(
   mercer_towns_sf,
-  drive_to_trenton_min = round(drive_matrix$durations[, 1], 1),
-  drive_to_philly_min  = round(drive_matrix$durations[, 2], 1)
+  drive_to_trenton_min   = drive_to_trenton_min,
+  drive_to_philly_min    = drive_to_philly_min,
+  drive_to_trenton_miles = drive_to_trenton_miles,
+  drive_to_philly_miles  = drive_to_philly_miles
 )
 clean_mercer_driving_times <- st_drop_geometry(clean_mercer_driving_times)
 
-write_csv(clean_mercer_driving_times, "data/clean_mercer_driving_times.csv")
 
-
-# I am going to merge these now into one data sheet now
+# Merge into one master data sheet and calculate 2026 commute costs
 clean_mercer_master <- left_join(clean_mercer_driving_times, clean_census_commute, by = "town")
 clean_mercer_master <- mutate(
   clean_mercer_master,
-  parking_buffer_min      = 10,
-  septa_ride_min          = typical_train_min,
-  total_train_commute_min = round(drive_to_trenton_min + parking_buffer_min + septa_ride_min, 1),
-  mercer_median_train_min = round(median(total_train_commute_min), 1),
-  faster_option           = if_else(total_train_commute_min < drive_to_philly_min,
-                                    "Train is Faster", "Driving is Faster")
+  parking_buffer_min        = 10,
+  septa_ride_min            = typical_train_min,
+  total_train_commute_min   = round(drive_to_trenton_min + parking_buffer_min + septa_ride_min, 1),
+  mercer_median_train_min   = round(median(total_train_commute_min), 1),
+  faster_option             = if_else(total_train_commute_min < drive_to_philly_min,
+                                      "Train is Faster", "Driving is Faster"),
+  # 2026 IRS Standard Mileage Rate ($0.76/mile) & SEPTA NJ Fares ($11.00 single / $6.38 pass)
+  one_way_drive_cost        = round(drive_to_philly_miles * 0.76, 2),
+  one_way_train_cost_single = round(11.00 + (drive_to_trenton_miles * 0.76), 2),
+  one_way_train_cost_pass   = round(6.38 + (drive_to_trenton_miles * 0.76), 2),
+  cheaper_option_single     = if_else(one_way_train_cost_single < one_way_drive_cost,
+                                      "Train is Cheaper", "Driving is Cheaper")
 )
 
 write_csv(clean_mercer_master, "data/clean_mercer_master.csv")
 write_csv(clean_mercer_master, "app/data/clean_mercer_master.csv")
-
-
 
 
 

@@ -1,13 +1,13 @@
-town,drive_to_trenton_min,drive_to_philly_min,census_baseline_min,parking_buffer_min,septa_ride_min,total_train_commute_min,mercer_median_train_min,faster_option
-East Windsor Township,27.5,69.2,26.8,10,51,88.5,81.8,Driving is Faster
-Ewing Township,9.8,52.4,24.1,10,51,70.8,81.8,Driving is Faster
-Hamilton Township,14,59.4,24.7,10,51,75,81.8,Driving is Faster
-Hightstown Borough,25.6,67.1,23.6,10,51,86.6,81.8,Driving is Faster
-Hopewell Borough,28.4,67.3,29.7,10,51,89.4,81.8,Driving is Faster
-Hopewell Township,21.8,59.8,28.5,10,51,82.8,81.8,Driving is Faster
-Lawrence Township,15.9,58.5,28.7,10,51,76.9,81.8,Driving is Faster
-Pennington Borough,18.2,56.2,27.3,10,51,79.2,81.8,Driving is Faster
-Princeton,23.3,67.4,24.2,10,51,84.3,81.8,Driving is Faster
-Robbinsville Township,21.5,62.3,36.1,10,51,82.5,81.8,Driving is Faster
-Trenton City,3.2,50.4,26.9,10,51,64.2,81.8,Driving is Faster
-West Windsor Township,20.1,66.9,38.6,10,51,81.1,81.8,Driving is Faster
+town,drive_to_trenton_min,drive_to_philly_min,drive_to_trenton_miles,drive_to_philly_miles,census_baseline_min,parking_buffer_min,septa_ride_min,total_train_commute_min,mercer_median_train_min,faster_option,one_way_drive_cost,one_way_train_cost_single,one_way_train_cost_pass,cheaper_option_single
+East Windsor Township,27.5,69.2,16.4,50.1,26.8,10,51,88.5,81.8,Driving is Faster,38.08,23.46,18.84,Train is Cheaper
+Ewing Township,9.8,52.4,4.6,36,24.1,10,51,70.8,81.8,Driving is Faster,27.36,14.5,9.88,Train is Cheaper
+Hamilton Township,14,59.4,5.3,39.7,24.7,10,51,75,81.8,Driving is Faster,30.17,15.03,10.41,Train is Cheaper
+Hightstown Borough,25.6,67.1,16.1,49.2,23.6,10,51,86.6,81.8,Driving is Faster,37.39,23.24,18.62,Train is Cheaper
+Hopewell Borough,28.4,67.2,14.3,44.6,29.7,10,51,89.4,81.8,Driving is Faster,33.9,21.87,17.25,Train is Cheaper
+Hopewell Township,21.8,59.7,10.7,41.2,28.5,10,51,82.8,81.8,Driving is Faster,31.31,19.13,14.51,Train is Cheaper
+Lawrence Township,15.9,58.5,8.1,40.6,28.7,10,51,76.9,81.8,Driving is Faster,30.86,17.16,12.54,Train is Cheaper
+Pennington Borough,18.2,56.2,8.6,39,27.3,10,51,79.2,81.8,Driving is Faster,29.64,17.54,12.92,Train is Cheaper
+Princeton,23.3,67.4,13.1,45.7,24.2,10,51,84.3,81.8,Driving is Faster,34.73,20.96,16.34,Train is Cheaper
+Robbinsville Township,21.5,62.3,12.7,44.1,36.1,10,51,82.5,81.8,Driving is Faster,33.52,20.65,16.03,Train is Cheaper
+Trenton City,3.2,50.4,0.9,34.6,26.9,10,51,64.2,81.8,Driving is Faster,26.3,11.68,7.06,Train is Cheaper
+West Windsor Township,20.1,66.9,11.4,44.7,38.6,10,51,81.1,81.8,Driving is Faster,33.97,19.66,15.04,Train is Cheaper
