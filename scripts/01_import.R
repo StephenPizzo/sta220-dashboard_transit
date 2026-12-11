@@ -5,14 +5,16 @@ library(tidyverse)
 library(sf)
 library(osrm)
 
-# Starting with importing and cleaning SEPTA Trenton Line morning schedule
-septa_trips      <- read_csv("data/septa_trips.txt", show_col_types = FALSE)
-septa_stops      <- read_csv("data/septa_stops.txt", show_col_types = FALSE)
-septa_stop_times <- read_csv("data/septa_stop_times.txt", show_col_types = FALSE)
-septa_calendar   <- read_csv("data/septa_calendar.txt", show_col_types = FALSE)
+
+# 1. Import and clean SEPTA Trenton Line morning schedule ---------------------------------------
+
+septa_trips      <- read_csv("data/septa_trips.txt", col_types = cols(.default = "c"))
+septa_stops      <- read_csv("data/septa_stops.txt", col_types = cols(.default = "c"))
+septa_stop_times <- read_csv("data/septa_stop_times.txt", col_types = cols(.default = "c"))
+septa_calendar   <- read_csv("data/septa_calendar.txt", col_types = cols(.default = "c"))
 
 # Keep Monday-Friday Trenton Line ("TRE") trips
-weekday_days <- filter(septa_calendar, monday == 1)
+weekday_days <- filter(septa_calendar, monday == "1")
 tre_trips    <- filter(septa_trips, route_id %in% c("TRE", "TRENTON"), service_id %in% weekday_days$service_id)
 tre_trips    <- select(tre_trips, trip_id)
 
@@ -40,9 +42,11 @@ clean_septa_trenton <- filter(clean_septa_trenton, septa_ride_min > 0, depart_mi
 clean_septa_trenton <- arrange(clean_septa_trenton, depart_mins)
 
 write_csv(clean_septa_trenton, "data/clean_septa_trenton.csv")
-typical_train_min <- median(clean_septa_trenton$septa_ride_min)
+typical_train_min <- median(clean_septa_trenton$septa_ride_min, na.rm = TRUE)
 
-# Now I need to clean the census data
+
+# 2. Clean U.S. Census ACS commute data ----------------------------------------------------------
+
 raw_census <- read_csv("data/census_mercer_commute.csv", show_col_types = FALSE)
 
 # Keep the row for average commute time and the Estimate columns for each town
@@ -53,25 +57,29 @@ clean_census_commute <- select(clean_census_commute, contains("!!Total!!Estimate
 # Build a standard two-column table from the town column names and row 1 numbers
 clean_census_commute <- tibble(
   raw_town            = names(clean_census_commute),
-  census_baseline_min = as.numeric(clean_census_commute[1, ])
+  census_baseline_min = as.numeric(unlist(clean_census_commute[1, ]))
 )
 
 # Split "Ewing township, Mercer County, New Jersey..." at the commas to keep just the town name
-clean_census_commute <- separate(clean_census_commute, raw_town, into = c("town", "county", "extra"), sep = ", ")
-clean_census_commute <- mutate(
+clean_census_commute <- separate(
   clean_census_commute,
-  town = str_to_title(town),
-  census_baseline_min = as.numeric(census_baseline_min)
+  raw_town,
+  into  = c("town", "county", "extra"),
+  sep   = ", ",
+  extra = "drop"
 )
+clean_census_commute <- mutate(clean_census_commute, town = str_to_title(town))
 clean_census_commute <- select(clean_census_commute, town, census_baseline_min)
 clean_census_commute <- arrange(clean_census_commute, town)
 
 write_csv(clean_census_commute, "data/clean_census_commute.csv")
 
 
-# Load NJGIN and calculate driving times
+# 3. Load NJGIN municipal boundaries and calculate driving times ---------------------------------
+
 raw_nj_towns    <- st_read("data/njgin_municipal_boundaries.geojson", quiet = TRUE)
 mercer_towns_sf <- filter(raw_nj_towns, COUNTY == "MERCER")
+mercer_towns_sf <- st_transform(mercer_towns_sf, 4326)
 mercer_towns_sf <- mutate(mercer_towns_sf, town = str_to_title(MUN_LABEL))
 mercer_towns_sf <- mutate(mercer_towns_sf, town = if_else(town == "Trenton", "Trenton City", town))
 mercer_towns_sf <- select(mercer_towns_sf, town, geometry)
@@ -98,12 +106,14 @@ drive_to_philly_miles  <- numeric(nrow(town_centers))
 
 for (i in seq_len(nrow(town_centers))) {
   r_trenton <- osrmRoute(src = town_centers[i, ], dst = trenton_pt, overview = FALSE)
+  Sys.sleep(0.25)
   r_philly  <- osrmRoute(src = town_centers[i, ], dst = philly_pt,  overview = FALSE)
+  Sys.sleep(0.25)
   
-  drive_to_trenton_min[i]   <- round(r_trenton["duration"], 1)
-  drive_to_trenton_miles[i] <- round(r_trenton["distance"] * 0.621371, 1) # km to miles
-  drive_to_philly_min[i]    <- round(r_philly["duration"], 1)
-  drive_to_philly_miles[i]  <- round(r_philly["distance"] * 0.621371, 1)  # km to miles
+  drive_to_trenton_min[i]   <- round(r_trenton[["duration"]], 1)
+  drive_to_trenton_miles[i] <- round(r_trenton[["distance"]] * 0.621371, 1) # km to miles
+  drive_to_philly_min[i]    <- round(r_philly[["duration"]], 1)
+  drive_to_philly_miles[i]  <- round(r_philly[["distance"]] * 0.621371, 1)  # km to miles
 }
 
 clean_mercer_driving_times <- mutate(
@@ -116,14 +126,15 @@ clean_mercer_driving_times <- mutate(
 clean_mercer_driving_times <- st_drop_geometry(clean_mercer_driving_times)
 
 
-# Merge into one master data sheet and calculate 2026 commute costs
+# 4. Merge into one master data sheet and calculate 2026 commute costs ---------------------------
+
 clean_mercer_master <- left_join(clean_mercer_driving_times, clean_census_commute, by = "town")
 clean_mercer_master <- mutate(
   clean_mercer_master,
   parking_buffer_min        = 10,
   septa_ride_min            = typical_train_min,
   total_train_commute_min   = round(drive_to_trenton_min + parking_buffer_min + septa_ride_min, 1),
-  mercer_median_train_min   = round(median(total_train_commute_min), 1),
+  mercer_median_train_min   = round(median(total_train_commute_min, na.rm = TRUE), 1),
   faster_option             = if_else(total_train_commute_min < drive_to_philly_min,
                                       "Train is Faster", "Driving is Faster"),
   # 2026 IRS Standard Mileage Rate ($0.76/mile) & SEPTA NJ Fares ($11.00 single / $6.38 pass)
@@ -134,8 +145,6 @@ clean_mercer_master <- mutate(
                                       "Train is Cheaper", "Driving is Cheaper")
 )
 
+dir.create("app/data", recursive = TRUE, showWarnings = FALSE)
 write_csv(clean_mercer_master, "data/clean_mercer_master.csv")
 write_csv(clean_mercer_master, "app/data/clean_mercer_master.csv")
-
-
-
