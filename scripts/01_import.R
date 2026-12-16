@@ -129,21 +129,30 @@ clean_mercer_driving_times <- st_drop_geometry(clean_mercer_driving_times)
 # 4. Merge into one master data sheet and calculate 2026 commute costs ---------------------------
 
 clean_mercer_master <- left_join(clean_mercer_driving_times, clean_census_commute, by = "town")
+
 clean_mercer_master <- mutate(
   clean_mercer_master,
-  parking_buffer_min        = 10,
-  septa_ride_min            = typical_train_min,
-  total_train_commute_min   = round(drive_to_trenton_min + parking_buffer_min + septa_ride_min, 1),
-  mercer_median_train_min   = round(median(total_train_commute_min, na.rm = TRUE), 1),
-  faster_option             = if_else(total_train_commute_min < drive_to_philly_min,
-                                      "Train is Faster", "Driving is Faster"),
-  # 2026 IRS Standard Mileage Rate ($0.76/mile) & SEPTA NJ Fares ($11.00 single / $6.38 pass)
+  septa_ride_min = typical_train_min,
+  
+  # Total Train Commute (Drive to Trenton + SEPTA ride)
+  total_train_commute_min = round(drive_to_trenton_min + septa_ride_min, 1),
+  
+  # One-way 2026 commute costs ($0.76/mile IRS rate | $11.00 single ticket | $6.38 monthly pass)
   one_way_drive_cost        = round(drive_to_philly_miles * 0.76, 2),
-  one_way_train_cost_single = round(11.00 + (drive_to_trenton_miles * 0.76), 2),
-  one_way_train_cost_pass   = round(6.38 + (drive_to_trenton_miles * 0.76), 2),
-  cheaper_option_single     = if_else(one_way_train_cost_single < one_way_drive_cost,
-                                      "Train is Cheaper", "Driving is Cheaper")
+  one_way_train_cost_single = round((drive_to_trenton_miles * 0.76) + 11.00, 2),
+  one_way_train_cost_pass   = round((drive_to_trenton_miles * 0.76) + 6.38, 2),
+  
+  # Monthly costs (20 workdays = 40 one-way trips/month)
+  monthly_train_cost_single = round(one_way_train_cost_single * 40, 2),
+  monthly_train_cost_pass   = round(255 + (drive_to_trenton_miles * 0.76 * 40), 2),
+  monthly_drive_cost        = round(one_way_drive_cost * 40, 2),
+  
+  # Comparison summary
+  time_diff_min = round(total_train_commute_min - drive_to_philly_min, 1),
+  faster_option = if_else(total_train_commute_min < drive_to_philly_min, "Train is Faster", "Driving is Faster")
 )
+
+clean_mercer_master <- arrange(clean_mercer_master, town)
 
 dir.create("app/data", recursive = TRUE, showWarnings = FALSE)
 write_csv(clean_mercer_master, "data/clean_mercer_master.csv")
